@@ -1,0 +1,8 @@
+[Unit]
+Description=Webcam auto brightness (face detection)
+
+[Service]
+ExecStart=%h/.local/lib/webcam-gain/venv/bin/python -I %h/.local/lib/webcam-gain/auto.py
+Nice=10
+MemoryMax=1G
+PrivateNetwork=yes

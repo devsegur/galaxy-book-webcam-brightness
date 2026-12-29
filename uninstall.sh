@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Removes everything install.sh added. camera-relay itself stays.
+set -euo pipefail
+
+LIB="$HOME/.local/lib/webcam-gain"
+UNITS="$HOME/.config/systemd/user"
+WIDGET=br.segur.webcambrilho
+
+systemctl --user disable --now webcam-auto.path 2>/dev/null || true
+systemctl --user stop webcam-auto.service 2>/dev/null || true
+python3 "$HOME/.local/bin/webcam-gain.py" 1024 >/dev/null 2>&1 || true # back to normal
+
+rm -f "$UNITS/webcam-auto.path" "$UNITS/webcam-auto.service" \
+    "$UNITS/camera-relay.service.d/webcam-gain.conf" \
+    "$HOME/.local/bin/webcam-gain.py" "$HOME/.config/webcam-gain"
+rm -rf "$LIB" "$HOME/.cache/webcam-gain"
+systemctl --user daemon-reload
+if command -v kpackagetool6 >/dev/null; then
+    kpackagetool6 -t Plasma/Applet -r "$WIDGET" >/dev/null 2>&1 || true
+fi
+echo "Removed. When you are not in a call: systemctl --user restart camera-relay"

@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "devsegur"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Brightness of the laptop camera, by hand or by face",
+        "EnabledByDefault": true,
+        "Icon": "camera-web-symbolic",
+        "Id": "br.segur.webcambrilho",
+        "Name": "Camera brightness",
+        "Version": "1.0",
+        "License": "MIT",
+        "Website": "https://github.com/devsegur/galaxy-book-webcam-brightness",
+        "Name[pt_BR]": "Brilho da câmera",
+        "Description[pt_BR]": "Ajusta o brilho da câmera do notebook, à mão ou pelo rosto"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

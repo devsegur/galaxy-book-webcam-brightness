@@ -1,0 +1,8 @@
+[Unit]
+Description=Start webcam auto brightness when the camera is in use
+
+[Path]
+PathExists=%t/webcam-gain/frame.bgr
+
+[Install]
+WantedBy=default.target

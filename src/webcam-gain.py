@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Laptop webcam brightness (ov02c10 sensor, 1024 = 1x, range 128 to 8192).
+
+webcam-gain.py          print the current gain
+webcam-gain.py 3072     set the gain and remember it
+webcam-gain.py auto on  let face detection set the brightness (auto off stops it)
+webcam-gain.py restore  apply the remembered gain (the sensor forgets it on reboot)
+
+Above 1x: sensor digital gain. Below 1x: digital gain stays at 1x and
+~/.local/lib/webcam-gain/gaincap.so, preloaded into camera-relay, reads the saved
+value and caps the analogue gain of auto-exposure.
+
+Backend of the Plasma tray widget "br.segur.webcambrilho".
+"""
+import fcntl
+import glob
+import os
+import struct
+import subprocess
+import sys
+
+S_CTRL, G_CTRL, DIGITAL_GAIN = 0xC008561C, 0xC008561B, 0x009F0905
+UNIT, MIN_GAIN, MAX_GAIN = 1024, 128, 8192
+AUTO = "webcam-auto"
+STATE = os.path.expanduser("~/.config/webcam-gain")
+
+
+def open_sensor():
+    # The subdev number can change between boots, so find it by name.
+    for name_file in glob.glob("/sys/class/video4linux/v4l-subdev*/name"):
+        with open(name_file) as f:
+            if f.read().startswith("ov02c10"):
+                return os.open("/dev/" + name_file.split("/")[-2], os.O_RDWR)
+    sys.exit("webcam sensor not found")
+
+
+def get(fd, control=DIGITAL_GAIN):
+    b = bytearray(struct.pack("Ii", control, 0))
+    fcntl.ioctl(fd, G_CTRL, b)
+    return struct.unpack("Ii", b)[1]
+
+
+def put(fd, gain):
+    b = bytearray(struct.pack("Ii", DIGITAL_GAIN, max(UNIT, gain)))
+    fcntl.ioctl(fd, S_CTRL, b)
+
+
+def saved():
+    try:
+        with open(STATE) as f:
+            return int(f.read())
+    except (OSError, ValueError):
+        return UNIT
+
+
+def save(gain):
+    # Replace in one step: the relay reads this file on every frame.
+    with open(STATE + ".tmp", "w") as f:
+        f.write(str(gain))
+    os.replace(STATE + ".tmp", STATE)
+
+
+def current(fd):
+    digital = get(fd)
+    return min(saved(), UNIT) if digital == UNIT else digital
+
+
+def apply(fd, gain):
+    gain = max(MIN_GAIN, min(MAX_GAIN, gain))
+    put(fd, gain)
+    save(gain)
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True).returncode == 0
+
+
+def main():
+    args = sys.argv[1:]
+    known = not args or args in (["restore"], ["auto", "on"], ["auto", "off"]) \
+        or (len(args) == 1 and args[0].isdigit())
+    if not known:
+        sys.exit(__doc__)
+    fd = open_sensor()
+    if args == ["restore"]:
+        put(fd, saved())
+    elif args == ["auto", "on"]:
+        systemctl("enable", "--now", AUTO + ".path")
+    elif args:
+        # Setting a value by hand also turns auto off, else auto would undo it.
+        systemctl("disable", "--now", AUTO + ".path")
+        systemctl("stop", AUTO + ".service")
+        if args[0] != "auto":
+            apply(fd, int(args[0]))
+    print(current(fd), "auto" if systemctl("is-enabled", AUTO + ".path") else "manual")
+
+
+if __name__ == "__main__":
+    main()
