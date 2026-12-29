@@ -4,6 +4,7 @@
 webcam-gain.py          print the current gain
 webcam-gain.py 3072     set the gain and remember it
 webcam-gain.py auto on  let face detection set the brightness (auto off stops it)
+webcam-gain.py auto 0.5 same, but brighter than normal (-1 to 1, 0 is normal)
 webcam-gain.py restore  apply the remembered gain (the sensor forgets it on reboot)
 
 Above 1x: sensor digital gain. Below 1x: digital gain stays at 1x and
@@ -23,6 +24,7 @@ S_CTRL, G_CTRL, DIGITAL_GAIN = 0xC008561C, 0xC008561B, 0x009F0905
 UNIT, MIN_GAIN, MAX_GAIN = 1024, 128, 8192
 AUTO = "webcam-auto"
 STATE = os.path.expanduser("~/.config/webcam-gain")
+TASTE = STATE + "-taste"
 
 
 def open_sensor():
@@ -53,11 +55,27 @@ def saved():
         return UNIT
 
 
-def save(gain):
-    # Replace in one step: the relay reads this file on every frame.
-    with open(STATE + ".tmp", "w") as f:
-        f.write(str(gain))
-    os.replace(STATE + ".tmp", STATE)
+def save(value, path=STATE):
+    # Replace in one step: the relay reads the gain file on every frame.
+    with open(path + ".tmp", "w") as f:
+        f.write(str(value))
+    os.replace(path + ".tmp", path)
+
+
+def taste():
+    """How much brighter (+) or darker (-) than normal the user likes auto."""
+    try:
+        with open(TASTE) as f:
+            return max(-1.0, min(1.0, float(f.read())))
+    except (OSError, ValueError):
+        return 0.0
+
+
+def number(text):
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def current(fd):
@@ -78,13 +96,16 @@ def systemctl(*args):
 def main():
     args = sys.argv[1:]
     known = not args or args in (["restore"], ["auto", "on"], ["auto", "off"]) \
-        or (len(args) == 1 and args[0].isdigit())
+        or (len(args) == 1 and args[0].isdigit()) \
+        or (len(args) == 2 and args[0] == "auto" and number(args[1]) is not None)
     if not known:
         sys.exit(__doc__)
     fd = open_sensor()
     if args == ["restore"]:
         put(fd, saved())
-    elif args == ["auto", "on"]:
+    elif args[:1] == ["auto"] and args[1] != "off":
+        if args[1] != "on":
+            save(max(-1.0, min(1.0, number(args[1]))), TASTE)
         systemctl("enable", "--now", AUTO + ".path")
     elif args:
         # Setting a value by hand also turns auto off, else auto would undo it.
@@ -92,7 +113,8 @@ def main():
         systemctl("stop", AUTO + ".service")
         if args[0] != "auto":
             apply(fd, int(args[0]))
-    print(current(fd), "auto" if systemctl("is-enabled", AUTO + ".path") else "manual")
+    print(current(fd), "auto" if systemctl("is-enabled", AUTO + ".path") else "manual",
+          taste())
 
 
 if __name__ == "__main__":

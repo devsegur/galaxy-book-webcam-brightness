@@ -54,7 +54,8 @@ To remove everything: `./uninstall.sh`
 ## Use
 
 **Tray:** click the icon and drag the slider, or scroll over the icon. Turn on
-*Automatic, by face* to let it work alone. Moving the slider turns automatic off.
+*Automatic, by face* to let it work alone. While it is on, the slider sets how bright you
+like your face, and automatic stays on. Only the switch turns it off.
 
 **Terminal:**
 
@@ -62,6 +63,7 @@ To remove everything: `./uninstall.sh`
 webcam-gain.py            # show the current value
 webcam-gain.py 512        # 0.5x (1024 is 1x, range 128 to 8192)
 webcam-gain.py auto on    # or: auto off
+webcam-gain.py auto 0.5   # automatic, brighter than normal (-1 to 1, 0 is normal)
 webcam-gain.py restore    # apply the saved value again
 ```
 
@@ -75,6 +77,7 @@ the widget, run `webcam-gain.py restore` at login yourself.
 | Above 1x | Raises the sensor's digital gain, which libcamera leaves at 1x. |
 | Below 1x | libcamera's auto-exposure keeps rewriting the analogue gain, so changing it from outside does not last. `gaincap.so` is loaded into camera-relay with `LD_PRELOAD` and caps the gain that auto-exposure can ask for. |
 | Automatic | camera-relay writes two 300×300 frames per second to RAM. `auto.py` finds the largest face and moves the gain in small steps. It protects the bright side of the face first, then brightens the rest as far as that allows. |
+| Colours | A colour table without pink blown-out areas (`tuning/simple/ov02c10.yaml`) and 20% more saturation. Tuned in daylight on one laptop; edit the matrix if your colours look off. |
 
 Measured on the machine above:
 
@@ -135,6 +138,6 @@ acima. A tela aparece em português se o sistema estiver em português.
 
 ## License
 
-MIT. The face-detection model,
+MIT, except `tuning/`, which is CC0 like the file it is based on. The face-detection model,
 [face-detection-retail-0005](https://github.com/openvinotoolkit/open_model_zoo/tree/master/models/intel/face-detection-retail-0005),
 is by Intel (Apache 2.0) and is downloaded during install, not included here.

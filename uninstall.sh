@@ -12,7 +12,7 @@ python3 "$HOME/.local/bin/webcam-gain.py" 1024 >/dev/null 2>&1 || true # back to
 
 rm -f "$UNITS/webcam-auto.path" "$UNITS/webcam-auto.service" \
     "$UNITS/camera-relay.service.d/webcam-gain.conf" \
-    "$HOME/.local/bin/webcam-gain.py" "$HOME/.config/webcam-gain"
+    "$HOME/.local/bin/webcam-gain.py" "$HOME/.config/webcam-gain" "$HOME/.config/webcam-gain-taste"
 rm -rf "$LIB" "$HOME/.cache/webcam-gain"
 systemctl --user daemon-reload
 if command -v kpackagetool6 >/dev/null; then

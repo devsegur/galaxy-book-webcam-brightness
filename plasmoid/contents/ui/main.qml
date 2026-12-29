@@ -17,7 +17,8 @@ PlasmoidItem {
 
     property int gain: unit
     property bool auto: false
-    property int pending: -1 // newest value not sent yet
+    property real taste: 0 // auto: brighter (+) or darker (-) than normal, powers of 2
+    property string pending: "" // newest command not sent yet
     property string error: ""
 
     function tr(en, pt) {
@@ -32,26 +33,42 @@ PlasmoidItem {
         sensor.connectSource("python3 -I \"$HOME/.local/bin/webcam-gain.py\" " + arg);
     }
 
-    function setGain(value) {
-        auto = false;
-        gain = Math.max(minGain, Math.min(maxGain, Math.round(value)));
-        pending = gain;
+    // The slider goes from -1 to 1. By hand it is the gain, 1/8x to 8x. With auto on
+    // it is how bright the user likes the face, and auto stays on.
+    readonly property real level: auto ? taste : Math.log2(gain / unit) / 3
+    readonly property real levelStep: auto ? 0.25 : stop / 3
+    readonly property string levelText: !auto ? label(gain)
+        : tr("auto", "automático") + (taste === 0 ? "" : (taste > 0 ? " +" : " −") + Math.abs(taste).toLocaleString(Qt.locale(), "f", 2))
+
+    function setLevel(value) {
+        value = Math.max(-1, Math.min(1, value));
+        if (auto) {
+            taste = Math.round(value * 4) / 4;
+            send("auto " + taste);
+        } else {
+            gain = Math.max(minGain, Math.min(maxGain, Math.round(unit * Math.pow(2, value * 3))));
+            send(String(gain));
+        }
+    }
+
+    function send(command) {
+        pending = command;
         flush();
     }
 
     // One command at a time: while dragging, only the newest value is sent.
     function flush() {
-        if (pending >= 0 && sensor.connectedSources.length === 0) {
-            const value = pending;
-            pending = -1;
-            run(value);
+        if (pending !== "" && sensor.connectedSources.length === 0) {
+            const command = pending;
+            pending = "";
+            run(command);
         }
     }
 
     Plasmoid.icon: "camera-web-symbolic"
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
     toolTipMainText: root.tr("Camera brightness", "Brilho da câmera")
-    toolTipSubText: error || label(gain) + (auto ? tr(" · automatic", " · automático") : tr(" (scroll to adjust)", " (role para ajustar)"))
+    toolTipSubText: error || levelText + tr(" (scroll to adjust)", " (role para ajustar)")
 
     P5Support.DataSource {
         id: sensor
@@ -60,10 +77,11 @@ PlasmoidItem {
             disconnectSource(source);
             if (data["exit code"] === 0) {
                 root.error = "";
-                if (root.pending < 0) {
-                    const [value, mode] = data.stdout.trim().split(" ");
+                if (root.pending === "") {
+                    const [value, mode, taste] = data.stdout.trim().split(" ");
                     root.gain = parseInt(value);
                     root.auto = mode === "auto";
+                    root.taste = parseFloat(taste);
                 }
             } else {
                 root.error = root.tr("Camera not found", "Câmera não encontrada");
@@ -74,7 +92,7 @@ PlasmoidItem {
 
     Component.onCompleted: run("restore")
     onExpandedChanged: expanded => {
-        if (expanded && pending < 0) {
+        if (expanded && pending === "") {
             run("");
         }
     }
@@ -84,7 +102,7 @@ PlasmoidItem {
         interval: 1000
         repeat: true
         running: root.expanded && root.auto
-        onTriggered: if (root.pending < 0 && sensor.connectedSources.length === 0) root.run("")
+        onTriggered: if (root.pending === "" && sensor.connectedSources.length === 0) root.run("")
     }
 
     compactRepresentation: MouseArea {
@@ -96,7 +114,7 @@ PlasmoidItem {
             const notches = Math.trunc(wheelDelta / 120);
             if (notches !== 0) {
                 wheelDelta -= notches * 120;
-                root.setGain(root.gain * Math.pow(2, notches * root.stop));
+                root.setLevel(root.level + notches * root.levelStep);
             }
         }
         Kirigami.Icon {
@@ -123,7 +141,7 @@ PlasmoidItem {
                 }
                 PlasmaComponents.Label {
                     visible: !root.error
-                    text: root.label(root.gain)
+                    text: root.levelText
                     font.weight: Font.DemiBold
                 }
             }
@@ -140,11 +158,11 @@ PlasmoidItem {
                 PlasmaComponents.Slider {
                     id: slider
                     Layout.fillWidth: true
-                    from: -3 // powers of 2: 1/8x to 8x, with 1x in the middle
-                    to: 3
-                    stepSize: root.stop
-                    value: Math.log2(root.gain / root.unit)
-                    onMoved: root.setGain(root.unit * Math.pow(2, value))
+                    from: -1
+                    to: 1
+                    stepSize: root.levelStep
+                    value: root.level
+                    onMoved: root.setLevel(value)
                     Accessible.name: root.tr("Camera brightness", "Brilho da câmera")
                 }
                 Kirigami.Icon {
@@ -164,15 +182,15 @@ PlasmoidItem {
                     checked: root.auto
                     onToggled: {
                         root.auto = checked;
-                        root.run(checked ? "auto on" : "auto off");
+                        root.send(checked ? "auto on" : "auto off");
                         checked = Qt.binding(() => root.auto);
                     }
                 }
                 PlasmaComponents.Button {
                     text: "Normal"
                     icon.name: "edit-undo-symbolic"
-                    enabled: !root.error && root.gain !== root.unit
-                    onClicked: root.setGain(root.unit)
+                    enabled: !root.error && root.level !== 0
+                    onClicked: root.setLevel(0)
                 }
             }
 

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: CC0-1.0
+# Colour tuning for the OV02C10, for libcamera's software ISP.
+#
+# Based on the file from samsung-galaxy-book-linux-fixes. Its matrix cuts green by
+# about 14%, so a blown-out area (raw 1,1,1) leaves the matrix as pink. Here the whole
+# matrix is scaled up until green also reaches 1 there: blown-out areas become white.
+# Green is also 10% lower against red and blue, to remove a green cast in mid tones.
+# Tuned by eye and by numbers in daylight on one laptop. Not a calibration.
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+  - Awb:
+  - Ccm:
+      ccms:
+        - ct: 5000
+          ccm: [ 1.496, -0.028, -0.014,
+                -0.038,  1.179, -0.038,
+                -0.014, -0.028,  1.496 ]
+  - Agc:
+...

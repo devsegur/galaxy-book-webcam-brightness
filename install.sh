@@ -24,9 +24,10 @@ if grep -qs RELAY_COLOR_FILTER "$UNITS/camera-relay.service"; then
 fi
 
 echo "Files..."
-mkdir -p "$LIB/model" "$HOME/.local/bin" "$UNITS/camera-relay.service.d"
+mkdir -p "$LIB/model" "$LIB/tuning/simple" "$HOME/.local/bin" "$UNITS/camera-relay.service.d"
 install -m 755 src/webcam-gain.py "$HOME/.local/bin/webcam-gain.py"
 install -m 644 src/auto.py src/gaincap.c "$LIB/"
+install -m 644 tuning/simple/ov02c10.yaml "$LIB/tuning/simple/"
 # Build aside, then swap: a running relay may have the old library loaded.
 gcc -O2 -Wall -shared -fPIC -o "$LIB/gaincap.so.new" src/gaincap.c
 mv "$LIB/gaincap.so.new" "$LIB/gaincap.so"
