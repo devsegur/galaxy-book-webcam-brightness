@@ -1,0 +1,15 @@
+# System service (needs root once): creates the virtual camera at boot.
+# It does not change camera-relay's own device or its module options.
+[Unit]
+Description=Virtual camera "Webcam Effects"
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/sbin/modprobe v4l2loopback
+ExecStart=/usr/bin/v4l2loopback-ctl add -n "Webcam Effects" -x 0 /dev/video60
+ExecStop=/usr/bin/v4l2loopback-ctl delete /dev/video60
+
+[Install]
+WantedBy=multi-user.target

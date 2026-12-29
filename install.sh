@@ -87,10 +87,22 @@ echo "OpenVINO (about 260 MB, in its own folder)..."
 "$LIB/venv/bin/pip" uninstall --quiet --disable-pip-version-check -y openvino-telemetry 2>/dev/null || true
 
 echo "Services..."
+# camera-relay v0.3.59+ starts the camera with a launcher that takes no foreign video steps
+# or libraries, so there everything runs in a second camera. See README.md.
+SECOND=no
+if [ -e /usr/local/bin/camera-relay-gst ]; then SECOND=yes; fi
 install -m 644 systemd/webcam-auto.path systemd/webcam-auto.service "$UNITS/"
-install -m 644 systemd/camera-relay-dropin.conf "$UNITS/camera-relay.service.d/webcam-gain.conf"
+if [ "$SECOND" = yes ]; then
+    rm -f "$UNITS/camera-relay.service.d/webcam-gain.conf"
+    install -m 755 src/webcam-fx.sh "$LIB/"
+    install -m 644 systemd/webcam-fx.service "$UNITS/"
+else
+    install -m 644 systemd/camera-relay-dropin.conf "$UNITS/camera-relay.service.d/webcam-gain.conf"
+fi
 if [ "$REACTIONS" = yes ]; then
     install -m 644 systemd/webcam-reactions.path systemd/webcam-reactions.service "$UNITS/"
+fi
+if [ "$REACTIONS" = yes ] && [ "$SECOND" = no ]; then
     # Same video steps as above, plus the element that draws, last.
     { echo '[Service]'; grep '^Environment="RELAY_COLOR_FILTER=' systemd/camera-relay-dropin.conf | sed 's/"$/ ! webcamfx"/'; } \
         > "$UNITS/camera-relay.service.d/webcam-reactions.conf"
@@ -108,6 +120,20 @@ if command -v kpackagetool6 >/dev/null; then
     fi
 else
     echo "KDE Plasma 6 not found: no tray widget, use webcam-gain.py in a terminal."
+fi
+
+if [ "$SECOND" = yes ]; then
+    systemctl --user enable webcam-fx.service 2>/dev/null
+    cat <<'MSG'
+
+Installed. Create the second camera (once, needs root), then start it:
+  sudo install -m 644 systemd/webcam-effects-device.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now webcam-effects-device.service
+  systemctl --user restart camera-relay webcam-fx
+In your apps, choose the camera "Webcam Effects".
+MSG
+    exit
 fi
 
 cat <<'MSG'

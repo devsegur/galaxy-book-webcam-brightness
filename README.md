@@ -23,12 +23,6 @@ cat /sys/class/video4linux/v4l-subdev*/name | grep ov02c10
 > **Tested on one machine only:** Galaxy Book4 (940XGK), Core Ultra 5 125H, Fedora 44,
 > Plasma 6.8 on Wayland, Microsoft Edge. Reports from other models are welcome.
 
-> **Do not install this with camera-relay v0.3.59 or newer yet.** Since that version the
-> camera is started by a stricter launcher that refuses this project's video steps, so you
-> would get no picture. Check with `ls /usr/local/bin/camera-relay-gst`: if the file is
-> there, you have the newer one. Support for it is being worked on. Already installed
-> and no picture? Run `./uninstall.sh`, then `systemctl --user restart camera-relay`.
-
 ## Requirements
 
 - [camera-relay](https://github.com/Andycodeman/samsung-galaxy-book-linux-fixes)
@@ -48,7 +42,7 @@ cd galaxy-book-webcam-brightness
 ./install.sh
 ```
 
-No root needed. It downloads OpenVINO (about 260 MB) and a 2 MB face-detection model
+The installer needs no root. It downloads OpenVINO (about 260 MB) and a 2 MB face-detection model
 from Intel. Then, when you are **not in a call**, turn it on:
 
 ```bash
@@ -59,6 +53,31 @@ systemctl --user restart plasma-plasmashell
 The camera icon appears in the tray. If not, look under the `^` arrow.
 
 To remove everything: `./uninstall.sh`
+
+### camera-relay v0.3.59 or newer: a second camera
+
+You have it if `/usr/local/bin/camera-relay-gst` exists. Its launcher accepts no video steps
+or libraries from other projects, for good security reasons, so nothing of this project
+runs inside it. Instead, a second virtual camera reads the relay's camera and adds
+automatic brightness and reactions. Creating it needs root, once. The installer prints
+these commands too:
+
+```bash
+sudo install -m 644 systemd/webcam-effects-device.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now webcam-effects-device.service
+systemctl --user restart camera-relay webcam-fx
+```
+
+Then choose the camera **Webcam Effects** in your apps. What is different there:
+
+- The slider starts at 1x. Going darker needs a library inside the relay.
+- The colour table in `tuning/` is not used. The relay's project has its own.
+- Only one app at a time can read the relay's camera. If an app uses it directly, Webcam
+  Effects stays black.
+
+Updating camera-relay from an older version? Run `./uninstall.sh` first, update it, then
+run `./install.sh` again.
 
 ## Use
 
@@ -128,7 +147,7 @@ the camera.
 
 ## Limits
 
-- **The colour table is for libcamera 0.7.** libcamera 0.8.0 fixed how blown-out areas are
+- **The colour table is for libcamera 0.7 and camera-relay before v0.3.59.** libcamera 0.8.0 fixed how blown-out areas are
   handled ([patches](https://patchwork.libcamera.org/cover/26996/)), so this table is not
   needed for that there and colours may look off. Not tested on 0.8. To use your system's
   own colours, delete the `LIBCAMERA_IPA_CONFIG_PATH` line in
@@ -150,6 +169,7 @@ the camera.
 
 ```bash
 journalctl --user -u webcam-auto.service -n 20      # automatic mode
+journalctl --user -u webcam-fx.service -n 20        # second camera
 tail "$XDG_RUNTIME_DIR/camera-relay.log"            # camera
 ```
 

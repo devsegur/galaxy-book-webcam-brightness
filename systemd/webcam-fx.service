@@ -1,0 +1,11 @@
+[Unit]
+Description=Webcam Effects camera (brightness by face and reactions)
+After=camera-relay.service
+
+[Service]
+ExecStart=%h/.local/lib/webcam-gain/webcam-fx.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

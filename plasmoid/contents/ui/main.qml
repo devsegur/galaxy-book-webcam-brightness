@@ -17,6 +17,7 @@ PlasmoidItem {
 
     property int gain: unit
     property bool auto: false
+    property int lowest: 128 // 1024 when camera-relay does not allow less than 1x
     property real taste: 0 // auto: brighter (+) or darker (-) than normal, powers of 2
     property string reactions: "none" // none (not installed), on, off
     property string pending: "" // newest command not sent yet
@@ -79,11 +80,12 @@ PlasmoidItem {
             if (data["exit code"] === 0) {
                 root.error = "";
                 if (root.pending === "") {
-                    const [value, mode, taste, reactions] = data.stdout.trim().split(" ");
+                    const [value, mode, taste, reactions, lowest] = data.stdout.trim().split(" ");
                     root.gain = parseInt(value);
                     root.auto = mode === "auto";
                     root.taste = parseFloat(taste);
                     root.reactions = reactions;
+                    root.lowest = parseInt(lowest) || 128;
                 }
             } else {
                 root.error = root.tr("Camera not found", "Câmera não encontrada");
@@ -160,7 +162,7 @@ PlasmoidItem {
                 PlasmaComponents.Slider {
                     id: slider
                     Layout.fillWidth: true
-                    from: -1
+                    from: root.auto || root.lowest < root.unit ? -1 : 0
                     to: 1
                     stepSize: root.levelStep
                     value: root.level

@@ -22,7 +22,8 @@ CLOSE_ENOUGH = 0.1  # once moving, go on until this close
 BRIGHTEN_FRAMES, DARKEN_FRAMES = 2, 6  # frames that must agree; a flash must not darken
 MAX_STEP = 0.4  # stops per change (at most one change per second)
 GLIDE_STEP, GLIDE_WAIT = 0.04, 0.05  # each change is a short fade, not a jump
-MIN_GAIN, MAX_GAIN = 128, 4096  # above 4x there is too much grain
+DARK_ROOM = 45  # mean of the picture; faces are found from about here
+MAX_GAIN = 4096  # above 4x there is too much grain
 IDLE_EXIT = 8  # seconds without frames
 EXPOSURE, ANALOGUE = 0x00980911, 0x009E0903
 
@@ -123,16 +124,19 @@ class Decider:
 
 
 def frame_stops(frame):
-    """No face: only leave a picture so blown out that a face could not be seen."""
-    return -1.0 if float((frame.max(axis=2) > CLIP_LEVEL).mean()) > 0.5 else 0.0
+    """No face: only leave a picture too blown out or too dark for a face to be seen."""
+    if float((frame.max(axis=2) > CLIP_LEVEL).mean()) > 0.5:
+        return -1.0
+    # Below 3 it is not a dark room: the relay sends black until the camera is ready.
+    return 1.0 if 3 < float(frame.mean()) < DARK_ROOM else 0.0
 
 
-def next_gain(gain, stops, camera_at_limit):
+def next_gain(gain, stops, camera_at_limit, min_gain=128):
     # The camera's own auto-exposure undoes extra gain until it is at its limit.
     if stops > 0 and gain >= 1024 and not camera_at_limit:
         return gain
     step = max(-MAX_STEP, min(MAX_STEP, stops * 0.9))
-    return round(max(MIN_GAIN, min(MAX_GAIN, gain * 2 ** step)))
+    return round(max(min_gain, min(MAX_GAIN, gain * 2 ** step)))
 
 
 def glide(cam, fd, old, new):
@@ -162,7 +166,7 @@ def main():
             continue
         gain = cam.current(fd)
         limit = cam.get(fd, ANALOGUE) >= 235 and cam.get(fd, EXPOSURE) >= 2900
-        new = next_gain(gain, stops, limit or gain < 1024)
+        new = next_gain(gain, stops, limit or gain < 1024, cam.MIN_GAIN)
         if new != gain:
             glide(cam, fd, gain, new)
     try:

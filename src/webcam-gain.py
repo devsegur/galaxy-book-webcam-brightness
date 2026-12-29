@@ -10,7 +10,7 @@ webcam-gain.py restore  apply the remembered gain (the sensor forgets it on rebo
 
 Above 1x: sensor digital gain. Below 1x: digital gain stays at 1x and
 ~/.local/lib/webcam-gain/gaincap.so, preloaded into camera-relay, reads the saved
-value and caps the analogue gain of auto-exposure.
+value and caps the analogue gain of auto-exposure. Not with camera-relay v0.3.59+.
 
 Backend of the Plasma tray widget "br.segur.webcambrilho".
 """
@@ -22,7 +22,9 @@ import subprocess
 import sys
 
 S_CTRL, G_CTRL, DIGITAL_GAIN = 0xC008561C, 0xC008561B, 0x009F0905
-UNIT, MIN_GAIN, MAX_GAIN = 1024, 128, 8192
+UNIT, MAX_GAIN = 1024, 8192
+# Below 1x needs gaincap.so inside camera-relay; its launcher (v0.3.59+) does not allow that.
+MIN_GAIN = UNIT if os.path.exists("/usr/local/bin/camera-relay-gst") else 128
 AUTO = "webcam-auto"
 STATE = os.path.expanduser("~/.config/webcam-gain")
 TASTE = STATE + "-taste"
@@ -83,7 +85,7 @@ def number(text):
 
 def current(fd):
     digital = get(fd)
-    return min(saved(), UNIT) if digital == UNIT else digital
+    return max(MIN_GAIN, min(saved(), UNIT)) if digital == UNIT else digital
 
 
 def apply(fd, gain):
@@ -143,7 +145,7 @@ def main():
         if args[0] != "auto":
             apply(fd, int(args[0]))
     print(current(fd), "auto" if systemctl("is-enabled", AUTO + ".path") else "manual",
-          taste(), reactions())
+          taste(), reactions(), MIN_GAIN)
 
 
 if __name__ == "__main__":
