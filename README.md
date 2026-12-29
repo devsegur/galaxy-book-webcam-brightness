@@ -23,6 +23,12 @@ cat /sys/class/video4linux/v4l-subdev*/name | grep ov02c10
 > **Tested on one machine only:** Galaxy Book4 (940XGK), Core Ultra 5 125H, Fedora 44,
 > Plasma 6.8 on Wayland, Microsoft Edge. Reports from other models are welcome.
 
+> **Do not install this with camera-relay v0.3.59 or newer yet.** Since that version the
+> camera is started by a stricter launcher that refuses this project's video steps, so you
+> would get no picture. Check with `ls /usr/local/bin/camera-relay-gst`: if the file is
+> there, you have the newer one. Support for it is being worked on. Already installed
+> and no picture? Run `./uninstall.sh`, then `systemctl --user restart camera-relay`.
+
 ## Requirements
 
 - [camera-relay](https://github.com/Andycodeman/samsung-galaxy-book-linux-fixes)
