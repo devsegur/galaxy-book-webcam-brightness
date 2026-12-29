@@ -1,0 +1,8 @@
+[Unit]
+Description=Webcam reactions (hand gestures)
+
+[Service]
+ExecStart=%h/.local/lib/webcam-gain/venv/bin/python -I %h/.local/lib/webcam-gain/reactions.py
+Nice=10
+MemoryMax=1G
+PrivateNetwork=yes

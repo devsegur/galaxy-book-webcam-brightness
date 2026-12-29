@@ -1,0 +1,8 @@
+[Unit]
+Description=Start webcam reactions when the camera is in use
+
+[Path]
+PathExists=%t/webcam-gain/hand.rgb
+
+[Install]
+WantedBy=default.target

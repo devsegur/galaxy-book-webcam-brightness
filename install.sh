@@ -44,6 +44,41 @@ fetch() { # extension, sha384
 fetch xml ab274f1c676d239ce312b88c6b6ef146310afcec555123b9a964bc6bcbbfe88a1d15467b3079e9fb3ca8074087501d67
 fetch bin e745bb7f1dc4a6ab8df277f406f1ac42303d579b5fd049928ddcfb8082760d648d50f0b870f959d828abac63d2df3288
 
+echo "Reactions..."
+PLUGINS="${XDG_DATA_HOME:-$HOME/.local/share}/gstreamer-1.0/plugins"
+REACTIONS=no
+if pkg-config --exists gstreamer-video-1.0 cairo 2>/dev/null; then
+    mkdir -p "$PLUGINS"
+    # shellcheck disable=SC2046
+    gcc -O2 -Wall -shared -fPIC -o "$LIB/webcamfx.new" src/webcamfx.c \
+        $(pkg-config --cflags --libs gstreamer-video-1.0 gstreamer-base-1.0 cairo) -lm
+    mv "$LIB/webcamfx.new" "$PLUGINS/libgstwebcamfx.so"
+    # Without the element the camera would not start, so check before using it.
+    if gst-inspect-1.0 --exists webcamfx 2>/dev/null; then REACTIONS=yes; fi
+fi
+if [ "$REACTIONS" = yes ]; then
+    install -m 644 src/reactions.py "$LIB/"
+    GESTURES_SHA=3b9de56e90b12fe9c21082386c6fced067e5b118991202e57b76a34d9ece5badd1cf0a864cef0aa594d884ae1702954e
+    if ! echo "$GESTURES_SHA  $LIB/model/gesture_recognizer.task" | sha384sum --check --status 2>/dev/null; then
+        curl -fsSL -o "$LIB/model/gesture.new" https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+        echo "$GESTURES_SHA  $LIB/model/gesture.new" | sha384sum --check --status || die "wrong checksum: gesture model"
+        mv "$LIB/model/gesture.new" "$LIB/model/gesture_recognizer.task"
+    fi
+    # The .task file is a zip with two zips inside; the four models are in those.
+    python3 -I - "$LIB/model" <<'PY'
+import io, sys, zipfile
+with zipfile.ZipFile(sys.argv[1] + "/gesture_recognizer.task") as outer:
+    for part in outer.namelist():
+        with zipfile.ZipFile(io.BytesIO(outer.read(part))) as inner:
+            for name in ("hand_detector", "hand_landmarks_detector", "gesture_embedder", "canned_gesture_classifier"):
+                if name + ".tflite" in inner.namelist():
+                    with open(f"{sys.argv[1]}/{name}.tflite", "wb") as f:
+                        f.write(inner.read(name + ".tflite"))
+PY
+else
+    echo "  skipped: needs the GStreamer and cairo development packages (see README.md)"
+fi
+
 echo "OpenVINO (about 260 MB, in its own folder)..."
 [ -x "$LIB/venv/bin/python" ] || python3 -m venv "$LIB/venv"
 "$LIB/venv/bin/python" -c 'import openvino' 2>/dev/null ||
@@ -54,6 +89,14 @@ echo "OpenVINO (about 260 MB, in its own folder)..."
 echo "Services..."
 install -m 644 systemd/webcam-auto.path systemd/webcam-auto.service "$UNITS/"
 install -m 644 systemd/camera-relay-dropin.conf "$UNITS/camera-relay.service.d/webcam-gain.conf"
+if [ "$REACTIONS" = yes ]; then
+    install -m 644 systemd/webcam-reactions.path systemd/webcam-reactions.service "$UNITS/"
+    # Same video steps as above, plus the element that draws, last.
+    { echo '[Service]'; grep '^Environment="RELAY_COLOR_FILTER=' systemd/camera-relay-dropin.conf | sed 's/"$/ ! webcamfx"/'; } \
+        > "$UNITS/camera-relay.service.d/webcam-reactions.conf"
+else
+    rm -f "$UNITS/camera-relay.service.d/webcam-reactions.conf"
+fi
 systemctl --user daemon-reload
 
 if command -v kpackagetool6 >/dev/null; then

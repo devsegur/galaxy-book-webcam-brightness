@@ -29,6 +29,9 @@ cat /sys/class/video4linux/v4l-subdev*/name | grep ov02c10
   installed as a user service. It makes the camera work in ordinary apps, and this
   project plugs into it.
 - `gcc`, `python3` (with `venv`), `curl`, and read/write access to `/dev/v4l-subdev*`.
+- Optional, for reactions: GStreamer and cairo development files. On Fedora,
+  `sudo dnf install gstreamer1-plugins-base-devel cairo-devel`. Without them the rest
+  still installs.
 - KDE Plasma 6 for the tray slider. On other desktops, use the terminal command.
 
 ## Install
@@ -70,6 +73,22 @@ webcam-gain.py restore    # apply the saved value again
 The sensor forgets its value on reboot. The tray widget restores it at login; without
 the widget, run `webcam-gain.py restore` at login yourself.
 
+## Reactions with hand gestures
+
+Off by default. Turn on *Hand gesture reactions* in the tray, or run
+`webcam-gain.py reactions on`. Hold the gesture for about one second:
+
+| Gesture | Effect |
+|---|---|
+| One thumb up | A thumbs-up bubble above your hand |
+| Two thumbs up | Fireworks |
+| Two victory hands | Confetti |
+
+The effect is drawn into the camera picture, so everyone in the call sees it. A gesture
+fires once; lower your hand before the next one. Cost while the switch is on and the camera
+is in use: about 18% of one CPU core, 34% while two hands are visible. When off, the
+picture passes through unchanged.
+
 ## How it works
 
 | Part | What it does |
@@ -77,6 +96,7 @@ the widget, run `webcam-gain.py restore` at login yourself.
 | Above 1x | Raises the sensor's digital gain, which libcamera leaves at 1x. |
 | Below 1x | libcamera's auto-exposure keeps rewriting the analogue gain, so changing it from outside does not last. `gaincap.so` is loaded into camera-relay with `LD_PRELOAD` and caps the gain that auto-exposure can ask for. |
 | Automatic | camera-relay writes two 300×300 frames per second to RAM. `auto.py` finds the largest face and moves the gain in small steps. It protects the bright side of the face first, then brightens the rest as far as that allows. |
+| Reactions | `webcamfx`, a small GStreamer element, draws the effects and writes five 480×270 pictures per second to RAM while the switch is on. `reactions.py` finds the gestures in them. |
 | Colours | A colour table without pink blown-out areas (`tuning/simple/ov02c10.yaml`) and 20% more saturation. Tuned in daylight on one laptop; edit the matrix if your colours look off. |
 
 Measured on the machine above:
@@ -147,4 +167,6 @@ acima. A tela aparece em português se o sistema estiver em português.
 
 MIT, except `tuning/`, which is CC0 like the file it is based on. The face-detection model,
 [face-detection-retail-0005](https://github.com/openvinotoolkit/open_model_zoo/tree/master/models/intel/face-detection-retail-0005),
-is by Intel (Apache 2.0) and is downloaded during install, not included here.
+is by Intel (Apache 2.0). The gesture model is
+[MediaPipe's gesture recognizer](https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer)
+by Google (Apache 2.0). Both are downloaded during install, not included here.

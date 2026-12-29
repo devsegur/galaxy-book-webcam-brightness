@@ -5,6 +5,7 @@ webcam-gain.py          print the current gain
 webcam-gain.py 3072     set the gain and remember it
 webcam-gain.py auto on  let face detection set the brightness (auto off stops it)
 webcam-gain.py auto 0.5 same, but brighter than normal (-1 to 1, 0 is normal)
+webcam-gain.py reactions on  draw effects on hand gestures (reactions off stops it)
 webcam-gain.py restore  apply the remembered gain (the sensor forgets it on reboot)
 
 Above 1x: sensor digital gain. Below 1x: digital gain stays at 1x and
@@ -25,6 +26,8 @@ UNIT, MIN_GAIN, MAX_GAIN = 1024, 128, 8192
 AUTO = "webcam-auto"
 STATE = os.path.expanduser("~/.config/webcam-gain")
 TASTE = STATE + "-taste"
+REACTIONS = "webcam-reactions"
+REACTIONS_ON = STATE + "-reactions"  # the video element looks for this file
 
 
 def open_sensor():
@@ -93,13 +96,39 @@ def systemctl(*args):
     return subprocess.run(["systemctl", "--user", *args], capture_output=True).returncode == 0
 
 
+def reactions():
+    if not systemctl("cat", REACTIONS + ".path"):
+        return "none"  # not installed
+    return "on" if os.path.exists(REACTIONS_ON) else "off"
+
+
+def switch_reactions(on):
+    if reactions() == "none":
+        sys.exit("reactions are not installed, see README.md")
+    if on:
+        systemctl("enable", "--now", REACTIONS + ".path")
+        save("on", REACTIONS_ON)
+        return
+    if os.path.exists(REACTIONS_ON):
+        os.unlink(REACTIONS_ON)
+    systemctl("disable", "--now", REACTIONS + ".path")
+    systemctl("stop", REACTIONS + ".service")
+    picture = os.path.join(os.environ["XDG_RUNTIME_DIR"], "webcam-gain", "hand.rgb")
+    if os.path.exists(picture):
+        os.unlink(picture)
+
+
 def main():
     args = sys.argv[1:]
-    known = not args or args in (["restore"], ["auto", "on"], ["auto", "off"]) \
+    known = not args or args in (["restore"], ["auto", "on"], ["auto", "off"],
+                                 ["reactions", "on"], ["reactions", "off"]) \
         or (len(args) == 1 and args[0].isdigit()) \
         or (len(args) == 2 and args[0] == "auto" and number(args[1]) is not None)
     if not known:
         sys.exit(__doc__)
+    if args[:1] == ["reactions"]:
+        switch_reactions(args[1] == "on")
+        args = []
     fd = open_sensor()
     if args == ["restore"]:
         put(fd, saved())
@@ -114,7 +143,7 @@ def main():
         if args[0] != "auto":
             apply(fd, int(args[0]))
     print(current(fd), "auto" if systemctl("is-enabled", AUTO + ".path") else "manual",
-          taste())
+          taste(), reactions())
 
 
 if __name__ == "__main__":

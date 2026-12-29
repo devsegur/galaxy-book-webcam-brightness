@@ -18,6 +18,7 @@ PlasmoidItem {
     property int gain: unit
     property bool auto: false
     property real taste: 0 // auto: brighter (+) or darker (-) than normal, powers of 2
+    property string reactions: "none" // none (not installed), on, off
     property string pending: "" // newest command not sent yet
     property string error: ""
 
@@ -78,10 +79,11 @@ PlasmoidItem {
             if (data["exit code"] === 0) {
                 root.error = "";
                 if (root.pending === "") {
-                    const [value, mode, taste] = data.stdout.trim().split(" ");
+                    const [value, mode, taste, reactions] = data.stdout.trim().split(" ");
                     root.gain = parseInt(value);
                     root.auto = mode === "auto";
                     root.taste = parseFloat(taste);
+                    root.reactions = reactions;
                 }
             } else {
                 root.error = root.tr("Camera not found", "Câmera não encontrada");
@@ -126,8 +128,8 @@ PlasmoidItem {
 
     fullRepresentation: PlasmaExtras.Representation {
         Layout.minimumWidth: Kirigami.Units.gridUnit * 18
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 8
-        Layout.preferredHeight: Kirigami.Units.gridUnit * 8
+        Layout.minimumHeight: Kirigami.Units.gridUnit * (root.reactions === "none" ? 8 : 11)
+        Layout.preferredHeight: Layout.minimumHeight
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -192,6 +194,28 @@ PlasmoidItem {
                     enabled: !root.error && root.level !== 0
                     onClicked: root.setLevel(0)
                 }
+            }
+
+            PlasmaComponents.Switch {
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                visible: root.reactions !== "none"
+                text: root.tr("Hand gesture reactions", "Reações com gestos")
+                checked: root.reactions === "on"
+                onToggled: {
+                    root.reactions = checked ? "on" : "off";
+                    root.send("reactions " + root.reactions);
+                    checked = Qt.binding(() => root.reactions === "on");
+                }
+            }
+            PlasmaComponents.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.largeSpacing
+                visible: root.reactions !== "none"
+                text: root.tr("Hold 1 s: 👍 thumb · 👍👍 fireworks · ✌️✌️ confetti", "Segure 1 s: 👍 joinha · 👍👍 fogos · ✌️✌️ confete")
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+                elide: Text.ElideRight
             }
 
             Item { Layout.fillHeight: true }
