@@ -102,6 +102,13 @@ the camera.
 
 ## Limits
 
+- **The colour table is for libcamera 0.7.** libcamera 0.8.0 fixed how blown-out areas are
+  handled ([patches](https://patchwork.libcamera.org/cover/26996/)), so this table is not
+  needed for that there and colours may look off. Not tested on 0.8. To use your system's
+  own colours, delete the `LIBCAMERA_IPA_CONFIG_PATH` line in
+  `~/.config/systemd/user/camera-relay.service.d/webcam-gain.conf`, then run
+  `systemctl --user daemon-reload` and `systemctl --user restart camera-relay`.
+  See your version with `ls /usr/local/lib64/libcamera.so.*`, or where yours is installed.
 - Works only in apps that use the camera-relay device. Apps that open the camera
   through PipeWire get no darker than 1x.
 - In a bright room, auto-exposure already uses little gain, so the first steps below 1x
